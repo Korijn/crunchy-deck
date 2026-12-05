@@ -14,6 +14,7 @@
   import ExitConfirm from '$lib/ui/ExitConfirm.svelte'
   import LanguagePicker from '$lib/ui/LanguagePicker.svelte'
   import UpdateBanner from '$lib/ui/UpdateBanner.svelte'
+  import WidevineToast from '$lib/ui/WidevineToast.svelte'
 
   let { children } = $props()
 
@@ -85,3 +86,4 @@
 <ExitConfirm />
 <LanguagePicker />
 <UpdateBanner />
+<WidevineToast />

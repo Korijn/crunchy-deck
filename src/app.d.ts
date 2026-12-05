@@ -6,6 +6,11 @@ interface CrBridge {
   version: string
   steam: boolean // launched through Steam (Steam OSK available) vs bare (use in-app keyboard)
   log(m: string): void
+  cdm: {
+    ready(): Promise<boolean> // resolves once the Widevine CDM component is installed/updated (or failed)
+    getState(): Promise<CdmState>
+    onState(cb: (s: CdmState) => void): () => void
+  }
   quit(): void // force-exit the app (full teardown; graceful quit hangs under gamescope)
   setLocale(locale: string): void // content-metadata locale for subsequent api:* calls (follows the display-language pref)
   account: {
@@ -121,9 +126,9 @@ interface CrBridge {
     onState(cb: (d: UpdateState) => void): void
     download(): Promise<void>
     install(): Promise<void>
-    check(): Promise<{ available: boolean; version?: string; error?: string }>
+    check(): Promise<{ available: boolean; version?: string; error?: string; disabled?: boolean }>
     getState(): Promise<UpdateState>
-    setChannel(channel: 'stable' | 'dev'): Promise<{ available: boolean; version?: string; error?: string }>
+    setChannel(channel: 'stable' | 'dev'): Promise<{ available: boolean; version?: string; error?: string; disabled?: boolean }>
   }
 }
 
@@ -131,6 +136,15 @@ declare global {
   namespace App {}
   interface Window {
     cr: CrBridge
+  }
+  // Widevine CDM install/update state (electron/cdm.ts).
+  type CdmState = {
+    phase: 'checking' | 'ready' | 'error'
+    status: string | null // raw component-updater status
+    version: string | null // installed CDM version
+    error: string | null
+    startedAt: number
+    finishedAt: number | null
   }
   type UpdateState = {
     channel: 'stable' | 'dev'

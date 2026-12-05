@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { cdmState, describeCdmStatus } from '$lib/cdm/cdmStore'
   import { onMount, onDestroy } from 'svelte'
   import { goto } from '$app/navigation'
   import { clearHome, prefetchHome } from '$lib/api/homeStore'
@@ -129,6 +130,11 @@
     goto('/login')
   }
 
+  // --- Widevine (playback DRM) ---
+  const cdmTook = $derived(
+    $cdmState?.finishedAt ? `${((($cdmState.finishedAt - $cdmState.startedAt) / 1000)).toFixed(1)}s` : null
+  )
+
   // --- updates ---
   let upd = $state<UpdateState | null>(null)
   let checking = $state(false)
@@ -141,7 +147,8 @@
     if (sec < 86400) return `${Math.floor(sec / 3600)}h ago`
     return `${Math.floor(sec / 86400)}d ago`
   }
-  function resultMsg(r: { available: boolean; version?: string; error?: string }) {
+  function resultMsg(r: { available: boolean; version?: string; error?: string; disabled?: boolean }) {
+    if (r.disabled) return 'Updates are turned off in this build'
     return r.error ? 'Check failed' : r.available ? `Update available — ${r.version}` : 'Up to date'
   }
   async function checkUpdates() {
@@ -372,6 +379,25 @@
           Highlight a row, press A, then press L1 / L2 / R1 / R2 to assign (only the shoulders + triggers can be
           bound, so nav buttons stay safe). Hold a skip button to fast-forward / rewind.
         </p>
+      </section>
+
+      <section>
+        <h2 class="mb-2 text-xs font-bold uppercase tracking-wide text-white/40">Playback (Widevine)</h2>
+        <div class="rounded-card bg-surface-1 p-4 text-sm">
+          <div class="mb-1 flex justify-between text-white/55">
+            <span>Status</span>
+            <span class="{$cdmState?.phase === 'error' ? 'text-red-400' : 'text-white/80'}"
+              >{$cdmState ? describeCdmStatus($cdmState) : '—'}</span
+            >
+          </div>
+          <div class="mb-1 flex justify-between text-white/55">
+            <span>Version</span><span class="font-mono text-white/80">{$cdmState?.version ?? 'not installed'}</span>
+          </div>
+          <div class="flex justify-between text-white/55">
+            <span>Check at launch</span><span class="text-white/80">{cdmTook ? `took ${cdmTook}` : 'running…'}</span>
+          </div>
+          {#if $cdmState?.error}<p class="mt-2 break-words font-mono text-xs text-white/40">{$cdmState.error}</p>{/if}
+        </div>
       </section>
 
       <section>

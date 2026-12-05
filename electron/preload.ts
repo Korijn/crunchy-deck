@@ -21,6 +21,15 @@ contextBridge.exposeInMainWorld('cr', {
   steam: launchedViaSteam,
   log: (m: string) => ipcRenderer.send('cr:log', m),
   quit: () => ipcRenderer.send('app:quit'),
+  cdm: {
+    ready: () => ipcRenderer.invoke('cdm:ready'),
+    getState: () => ipcRenderer.invoke('cdm:getState'),
+    onState: (cb: (s: any) => void) => {
+      const h = (_e: unknown, s: any) => cb(s)
+      ipcRenderer.on('cdm:state', h)
+      return () => ipcRenderer.removeListener('cdm:state', h)
+    }
+  },
   setLocale: (l: string) => {
     if (l) appLocale = l
   },

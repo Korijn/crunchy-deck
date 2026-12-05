@@ -9,6 +9,12 @@ import { killTreeAndExit } from './lifecycle.js'
 // Self-update for the packaged AppImage (Steam Deck). Stable = full GitHub releases; Dev = prereleases.
 // We persist the channel + last-checked + last-updated so Settings can show + control all of it.
 type Channel = 'stable' | 'dev'
+
+// This is a locally built fork. Self-update would pull the ORIGINAL project's GitHub releases and swap them
+// over this build, so it is switched off: no background checks, and check/download/install are no-ops.
+// The IPC handlers stay registered so the Settings page and update banner keep working (they just never
+// see an update). Set to false to restore upstream self-updating.
+const UPDATES_DISABLED = true
 interface UState {
   channel: Channel
   lastChecked: number | null
@@ -57,6 +63,7 @@ async function doCheck() {
   state.lastChecked = Date.now()
   save()
   pushState()
+  if (UPDATES_DISABLED) return { available: false, disabled: true }
   if (!app.isPackaged) return { available: false } // dev run: nothing to update
   try {
     const r = await autoUpdater.checkForUpdates()
@@ -96,8 +103,9 @@ export function initUpdater(window: BrowserWindow) {
   })
   autoUpdater.on('error', (e) => console.error('[update] error', String((e as any)?.message ?? e).slice(0, 200)))
 
-  ipcMain.handle('update:download', () => autoUpdater.downloadUpdate())
+  ipcMain.handle('update:download', () => (UPDATES_DISABLED ? null : autoUpdater.downloadUpdate()))
   ipcMain.handle('update:install', () => {
+    if (UPDATES_DISABLED) return
     // Apply the update WITHOUT self-relaunching. isForceRunAfter spawned a fresh Electron window which,
     // under gamescope, crashed the whole compositor (black screen, hard lock). Instead atomically swap
     // the AppImage in place, then SIGKILL the tree and exit — the user relaunches via Steam (the only
@@ -130,7 +138,7 @@ export function initUpdater(window: BrowserWindow) {
     return doCheck()
   })
 
-  if (app.isPackaged) {
+  if (app.isPackaged && !UPDATES_DISABLED) {
     setTimeout(doCheck, 5000)
     setInterval(doCheck, 6 * 60 * 60 * 1000)
   }
